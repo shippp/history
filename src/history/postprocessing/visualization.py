@@ -332,12 +332,22 @@ def generate_sparse_pointclouds_mosaic(
 
     logger.info(f"Generating mosaic of sparse point clouds with {len(diff_files_dict)} input files...")
 
+    # median of the clouds' bounds (robust to outlying clouds), shared by all subplots
+    bounds = []
+    for f in diff_files_dict.values():
+        with laspy.open(f) as reader:
+            h = reader.header
+            bounds.append((h.x_min, h.x_max, h.y_min, h.y_max))
+    x_min, x_max, y_min, y_max = np.median(bounds, axis=0)
+
     for fig, axes, page in _mosaic_pages(diff_files_dict.items(), output_path, title):
         for ax, (code, file) in zip(axes, page):
             try:
                 las = laspy.read(file)
                 x, y, dz = np.asarray(las.x), np.asarray(las.y), np.asarray(las.z)
                 ax.scatter(x, y, c=dz, s=1, cmap="coolwarm", vmin=vmin, vmax=vmax)
+                ax.set_xlim(x_min, x_max)
+                ax.set_ylim(y_min, y_max)
                 ax.set_aspect("equal")
                 ax.set_title(code)
             except Exception as e:
